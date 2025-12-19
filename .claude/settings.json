@@ -1,0 +1,28 @@
+{
+  "$schema": "https://claude.ai/schemas/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(mkdir:*)",
+      "Bash(pnpm --filter @saas/api typecheck:*)",
+      "Bash(npx tsc:*)",
+      "Bash(npx typescript:*)",
+      "Bash(./node_modules/.bin/tsc:*)",
+      "Bash(pnpm --filter @saas/contracts build:*)",
+      "Bash(pnpm --filter @saas/web typecheck:*)",
+      "Bash(pnpm install:*)",
+      "Bash(pnpm build:*)",
+      "Bash(pnpm test:*)",
+      "Bash(pnpm lint:*)",
+      "Bash(pnpm format:*)",
+      "Bash(docker-compose:*)",
+      "Bash(docker compose:*)",
+      "Bash(prisma:*)",
+      "Bash(npx prisma:*)",
+      "mcp__*"
+    ],
+    "deny": []
+  },
+  "env": {
+    "PNPM_HOME": "${HOME}/.local/share/pnpm"
+  }
+}

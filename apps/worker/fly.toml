@@ -1,0 +1,32 @@
+# Fly.io configuration for Worker
+# Deploy with: fly deploy --config apps/worker/fly.toml
+
+app = "saas-worker"
+primary_region = "iad"
+
+[build]
+  dockerfile = "../../infra/docker/Dockerfile.worker"
+
+[env]
+  NODE_ENV = "production"
+
+# Worker doesn't need HTTP, but Fly requires a health check
+[http_service]
+  internal_port = 3002
+  force_https = true
+  auto_stop_machines = false
+  auto_start_machines = true
+  min_machines_running = 1
+  processes = ["app"]
+
+[[http_service.checks]]
+  grace_period = "30s"
+  interval = "30s"
+  method = "GET"
+  path = "/health"
+  timeout = "5s"
+
+[[vm]]
+  memory = "512mb"
+  cpu_kind = "shared"
+  cpus = 1

@@ -1,0 +1,55 @@
+# Dependencies
+node_modules
+.pnpm-store
+
+# Build outputs
+dist
+.next
+out
+build
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# IDE
+.idea
+.vscode
+*.swp
+*.swo
+.DS_Store
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Testing
+coverage
+.nyc_output
+
+# Turbo
+.turbo
+
+# Prisma
+packages/db/prisma/migrations/*.sql.bak
+
+# Misc
+*.tsbuildinfo
+.cache
+tmp
+temp
+
+# OS
+Thumbs.db
+.DS_Store
+
+# CCG
+.ccg/
+
+# Claude Code local settings (keep .claude/settings.json for team)
+.claude/settings.local.json
+CLAUDE.local.md

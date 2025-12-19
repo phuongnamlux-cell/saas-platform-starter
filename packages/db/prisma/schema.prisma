@@ -1,0 +1,298 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// User & Authentication
+// ============================================
+
+model User {
+  id              String    @id @default(uuid())
+  email           String    @unique
+  passwordHash    String?   @map("password_hash")
+  name            String?
+  emailVerifiedAt DateTime? @map("email_verified_at")
+  status          UserStatus @default(ACTIVE)
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  // Relations
+  identities      UserIdentity[]
+  refreshTokens   RefreshToken[]
+  memberships     Membership[]
+  ownedOrgs       Org[]          @relation("OrgOwner")
+  auditLogs       AuditLog[]     @relation("AuditActor")
+
+  @@map("users")
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  PENDING
+}
+
+model UserIdentity {
+  id              String   @id @default(uuid())
+  userId          String   @map("user_id")
+  provider        AuthProvider
+  providerUserId  String   @map("provider_user_id")
+  emailAtProvider String?  @map("email_at_provider")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerUserId])
+  @@index([userId])
+  @@map("user_identities")
+}
+
+enum AuthProvider {
+  LOCAL
+  GOOGLE
+  GITHUB
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  tokenHash String    @map("token_hash")
+  deviceId  String?   @map("device_id")
+  ip        String?
+  userAgent String?   @map("user_agent")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([tokenHash])
+  @@map("refresh_tokens")
+}
+
+// ============================================
+// Organization & Membership
+// ============================================
+
+model Org {
+  id          String   @id @default(uuid())
+  name        String
+  slug        String   @unique
+  ownerUserId String   @map("owner_user_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  owner           User             @relation("OrgOwner", fields: [ownerUserId], references: [id])
+  memberships     Membership[]
+  invites         Invite[]
+  auditLogs       AuditLog[]
+  billingCustomer BillingCustomer?
+  subscription    Subscription?
+
+  @@index([ownerUserId])
+  @@map("orgs")
+}
+
+model Membership {
+  id        String           @id @default(uuid())
+  orgId     String           @map("org_id")
+  userId    String           @map("user_id")
+  role      MembershipRole   @default(MEMBER)
+  status    MembershipStatus @default(ACTIVE)
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
+
+  // Relations
+  org  Org  @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, userId])
+  @@index([orgId])
+  @@index([userId])
+  @@map("memberships")
+}
+
+enum MembershipRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum MembershipStatus {
+  ACTIVE
+  PENDING
+  REMOVED
+}
+
+model Invite {
+  id        String    @id @default(uuid())
+  orgId     String    @map("org_id")
+  email     String
+  role      MembershipRole @default(MEMBER)
+  token     String    @unique
+  expiresAt DateTime  @map("expires_at")
+  acceptedAt DateTime? @map("accepted_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  // Relations
+  org Org @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@index([orgId])
+  @@index([email])
+  @@map("invites")
+}
+
+// ============================================
+// Audit Log
+// ============================================
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  orgId       String?  @map("org_id")
+  actorUserId String   @map("actor_user_id")
+  action      String
+  targetType  String?  @map("target_type")
+  targetId    String?  @map("target_id")
+  metadata    Json?
+  ip          String?
+  userAgent   String?  @map("user_agent")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  // Relations
+  org   Org?  @relation(fields: [orgId], references: [id], onDelete: SetNull)
+  actor User  @relation("AuditActor", fields: [actorUserId], references: [id])
+
+  @@index([orgId, createdAt])
+  @@index([actorUserId])
+  @@index([action])
+  @@map("audit_logs")
+}
+
+// ============================================
+// Billing
+// ============================================
+
+model BillingCustomer {
+  id               String   @id @default(uuid())
+  orgId            String   @unique @map("org_id")
+  stripeCustomerId String   @unique @map("stripe_customer_id")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  org Org @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@map("billing_customers")
+}
+
+model Subscription {
+  id                   String             @id @default(uuid())
+  orgId                String             @unique @map("org_id")
+  stripeSubscriptionId String             @unique @map("stripe_subscription_id")
+  stripePriceId        String             @map("stripe_price_id")
+  plan                 Plan               @default(FREE)
+  status               SubscriptionStatus @default(ACTIVE)
+  currentPeriodStart   DateTime           @map("current_period_start")
+  currentPeriodEnd     DateTime           @map("current_period_end")
+  cancelAtPeriodEnd    Boolean            @default(false) @map("cancel_at_period_end")
+  createdAt            DateTime           @default(now()) @map("created_at")
+  updatedAt            DateTime           @updatedAt @map("updated_at")
+
+  // Relations
+  org Org @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@map("subscriptions")
+}
+
+enum Plan {
+  FREE
+  BASIC
+  PRO
+  ENTERPRISE
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELED
+  PAST_DUE
+  TRIALING
+  INCOMPLETE
+}
+
+// ============================================
+// Outbox (for reliable event publishing)
+// ============================================
+
+model OutboxEvent {
+  id          String       @id @default(uuid())
+  topic       String
+  payload     Json
+  status      OutboxStatus @default(PENDING)
+  retries     Int          @default(0)
+  nextRetryAt DateTime?    @map("next_retry_at")
+  processedAt DateTime?    @map("processed_at")
+  createdAt   DateTime     @default(now()) @map("created_at")
+
+  @@index([status, nextRetryAt])
+  @@map("outbox_events")
+}
+
+enum OutboxStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+// ============================================
+// Usage Tracking
+// ============================================
+
+model UsageRecord {
+  id        String      @id @default(uuid())
+  orgId     String      @map("org_id")
+  metric    UsageMetric
+  quantity  Int         @default(1)
+  metadata  Json?
+  createdAt DateTime    @default(now()) @map("created_at")
+
+  @@index([orgId, metric, createdAt])
+  @@map("usage_records")
+}
+
+model UsageAggregate {
+  id        String         @id @default(uuid())
+  orgId     String         @map("org_id")
+  metric    UsageMetric
+  period    AggregatePeriod
+  periodKey String         @map("period_key") // e.g., "2024-01" for monthly, "2024-01-15" for daily
+  total     Int            @default(0)
+  createdAt DateTime       @default(now()) @map("created_at")
+  updatedAt DateTime       @updatedAt @map("updated_at")
+
+  @@unique([orgId, metric, period, periodKey])
+  @@index([orgId, metric, period])
+  @@map("usage_aggregates")
+}
+
+enum UsageMetric {
+  API_CALLS
+  STORAGE_MB
+  FILE_UPLOADS
+  EMAILS_SENT
+  WEBHOOK_CALLS
+}
+
+enum AggregatePeriod {
+  DAILY
+  MONTHLY
+}

@@ -1,0 +1,43 @@
+# Caddyfile for SaaS Platform
+# Replace {$DOMAIN} with your actual domain
+
+{$DOMAIN} {
+    # API routes
+    handle /api/* {
+        reverse_proxy api:3001
+    }
+
+    # WebSocket support for API
+    handle /ws/* {
+        reverse_proxy api:3001 {
+            header_up Host {host}
+            header_up X-Real-IP {remote}
+            header_up X-Forwarded-For {remote}
+            header_up X-Forwarded-Proto {scheme}
+        }
+    }
+
+    # Web app (default)
+    handle {
+        reverse_proxy web:3000
+    }
+
+    # Security headers
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+    }
+
+    # Logging
+    log {
+        output file /var/log/caddy/access.log
+        format json
+    }
+}
+
+# Health check endpoint (for load balancers)
+:8080 {
+    respond /health 200
+}
