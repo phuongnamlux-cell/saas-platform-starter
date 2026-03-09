@@ -48,7 +48,7 @@ jobs:
             type=sha
 
       - name: Build and push API
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./infra/docker/Dockerfile.api
@@ -92,7 +92,7 @@ jobs:
             type=sha
 
       - name: Build and push Worker
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./infra/docker/Dockerfile.worker
@@ -136,7 +136,7 @@ jobs:
             type=sha
 
       - name: Build and push Web
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./infra/docker/Dockerfile.web
